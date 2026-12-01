@@ -54,16 +54,16 @@ function swipeLine(line) {
         }
     }
     while (merged.length < line.length) {
-        merged.push(null);
+        merged.push(0);
     }
     return merged;
 }
 
 const Direction = Object.freeze({ // the inner haskeller forces unnecessary type-safety
-    UP: Symbol("UP"),
-    DOWN: Symbol("DOWN"),
-    LEFT: Symbol("LEFT"),
-    RIGHT: Symbol("RIGHT")
+    UP: "ArrowUp",
+    DOWN: "ArrowDown",
+    LEFT: "ArrowLeft",
+    RIGHT: "ArrowRight"
 })
 
 function transpose_square(matr) {
@@ -96,12 +96,45 @@ function turn(direction) { // left swipe is easy. Other swipes rotate filed to l
 
         case Direction.DOWN:
             transpose_square(state);
-            state.reverse();
+            state.forEach(row => row.reverse());
             state.forEach((row, id, arr) => { arr[id] = swipeLine(row) });
-            state.reverse();
+            state.forEach(row => row.reverse());
             transpose_square(state);
             break;
     }
 }
+const arrowKeys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]
+
+const inputQueue = [];
+let waiting = null;
+
+window.addEventListener('keydown', (event) => {
+    if (!arrowKeys.includes(event.key)) return;
+    event.preventDefault();
+
+    if (waiting) {
+        const resolve = waiting;
+        waiting = null;
+        resolve(event.key);
+    } else {
+        inputQueue.push(event.key);   // buffer it
+    }
+});
+
+function nextInput() {
+    if (inputQueue.length > 0) {
+        return Promise.resolve(inputQueue.shift());
+    }
+    return new Promise((resolve) => { waiting = resolve; });
+}
+
+async function gameLoop() {
+    while (true) {
+        const direction = await nextInput();
+        turn(direction);
+        updateBoard();
+    }
+}
 
 updateBoard();
+gameLoop();
