@@ -26,7 +26,7 @@ function isTurnPossible() { // Visits each cell, only checks two neighbors per c
     for (let r = 0; r < 4; r++) {
         for (let c = 0; c < 4; c++) {
             const cellValue = cells[r][c]
-            if (cellValue == null) {
+            if (cellValue == 0) {
                 return true;
             }
             if ((cells[r][c + 1] ?? "OUT OF BOUNDS") === cellValue) {
@@ -41,7 +41,7 @@ function isTurnPossible() { // Visits each cell, only checks two neighbors per c
 }
 
 function swipeLine(line) {
-    const merged = line.filter(cell => cell !== null);
+    const merged = line.filter(cell => cell !== 0);
     let currentPos = 0;
     while (currentPos < merged.length - 1) {
         if (merged[currentPos] == merged[currentPos + 1]) {
@@ -83,9 +83,9 @@ function turn(direction) { // left swipe is easy. Other swipes rotate filed to l
             break;
 
         case Direction.RIGHT: 
-            state.reverse();
+            state.forEach(row => row.reverse());
             state.forEach((row, id, arr) => { arr[id] = swipeLine(row) });
-            state.reverse();
+            state.forEach(row => row.reverse());
             break;
 
         case Direction.UP:
