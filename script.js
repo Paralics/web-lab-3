@@ -448,6 +448,20 @@ function isTypingTarget(target) {
             target.isContentEditable);
 }
 
+function queueDirection(direction) {
+    if (waiting) {
+        const resolve = waiting;
+        waiting = null;
+        resolve(direction);
+    } else {
+        inputQueue.push(direction);
+    }
+}
+
+function canAcceptMove() {
+    return gameOverOverlay.hidden && leaderboardOverlay.hidden && !gameOver;
+}
+
 window.addEventListener('keydown', (event) => {
     if (!leaderboardOverlay.hidden && event.key === "Escape") {
         event.preventDefault();
@@ -456,19 +470,58 @@ window.addEventListener('keydown', (event) => {
     }
 
     // The dialogs take over the keyboard: don't queue moves behind them.
-    if (!gameOverOverlay.hidden || !leaderboardOverlay.hidden) return;
+    if (!canAcceptMove()) return;
     if (isTypingTarget(event.target)) return;
     if (!arrowKeys.includes(event.key)) return;
     event.preventDefault();
 
-    if (waiting) {
-        const resolve = waiting;
-        waiting = null;
-        resolve(event.key);
-    } else {
-        inputQueue.push(event.key);
-    }
+    queueDirection(event.key);
 });
+
+const SWIPE_THRESHOLD = 24;
+let swipeStart = null;
+
+board.addEventListener("pointerdown", (event) => {
+    if (!canAcceptMove()) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (swipeStart !== null) return;
+
+    swipeStart = {
+        x: event.clientX,
+        y: event.clientY,
+        pointerId: event.pointerId,
+    };
+    event.preventDefault();
+});
+
+function finishSwipe(event) {
+    if (!swipeStart || event.pointerId !== swipeStart.pointerId) return;
+
+    const start = swipeStart;
+    swipeStart = null;
+
+    if (!canAcceptMove()) return;
+
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < SWIPE_THRESHOLD) return;
+
+    const direction = Math.abs(dx) > Math.abs(dy)
+        ? (dx > 0 ? Direction.RIGHT : Direction.LEFT)
+        : (dy > 0 ? Direction.DOWN : Direction.UP);
+
+    queueDirection(direction);
+}
+
+function cancelSwipe(event) {
+    if (swipeStart && event.pointerId === swipeStart.pointerId) {
+        swipeStart = null;
+    }
+}
+
+window.addEventListener("pointerup", finishSwipe);
+window.addEventListener("pointercancel", cancelSwipe);
 
 function nextInput() {
     if (inputQueue.length > 0) {

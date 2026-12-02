@@ -72,6 +72,13 @@ body {
     background: var(--board);
     border-radius: calc(var(--radius) * 2);
     box-shadow: 0 10px 30px var(--shadow);
+    touch-action: none;
+    user-select: none;
+    cursor: grab;
+}
+
+#game-board:active {
+    cursor: grabbing;
 }
 
 #game-board p {
