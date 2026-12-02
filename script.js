@@ -4,7 +4,7 @@ const field_size = 4;
 
 for (let r = 0; r < field_size; r++) {
     cells[r] = [];
-    row = document.createElement('p');
+    const row = document.createElement('p');
     board.appendChild(row);
     for (let c = 0; c < field_size; c++) {
         const el = document.createElement('span');
