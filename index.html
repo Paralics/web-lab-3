@@ -7,7 +7,17 @@
         <link rel="stylesheet" href="style.css">
     </head>
     <body>
+        <div id="score"></div>
         <div id="game-board"></div>
+        <div id="game-over" role="dialog" aria-modal="true" aria-labelledby="game-over-title" hidden>
+            <div class="game-over-dialog">
+                <h2 id="game-over-title">Game over</h2>
+                <p class="game-over-score">
+                    Score: <span id="final-score">0</span>
+                </p>
+                <button id="restart" type="button">Play again</button>
+            </div>
+        </div>
         <script src="script.js"></script>
     </body>
 </html>

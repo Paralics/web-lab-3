@@ -2,7 +2,12 @@ const board = document.getElementById("game-board");
 const cells = [];
 const field_size = 4;
 const score = document.getElementById("score");
+const gameOverOverlay = document.getElementById("game-over");
+const finalScore = document.getElementById("final-score");
+const restartButton = document.getElementById("restart");
 let pointCounter = 0;
+
+restartButton.addEventListener("click", () => window.location.reload());
 
 // Accent colors from current-theme.conf (color1-6, color9-13).
 // Every power of two gets the next entry; after 2048 the palette cycles.
@@ -188,6 +193,9 @@ async function gameLoop() {
         spawnTile();
         updateBoard();
     }
+    finalScore.textContent = pointCounter;
+    gameOverOverlay.hidden = false;
+    restartButton.focus();
     console.log("Game over");
 }
 
