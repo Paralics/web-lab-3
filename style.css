@@ -1,6 +1,12 @@
 :root {
-    --board: #bbada0;
-    --cell-empty: #cdc1b4;
+    --bg: #1d2021;
+    --board: #3c3836;
+    --cell-empty: #504945;
+    --fg: #ebdbb2;
+    --fg-bright: #fbf1c7;
+    --accent: #fabd2f;
+    --accent-ink: #282828;
+    --shadow: rgba(0, 0, 0, 0.45);
     --cell-size: clamp(64px, 18vw, 92px);
     --gap: clamp(8px, 1.5vw, 12px);
     --radius: clamp(4px, 0.8vw, 8px);
@@ -14,11 +20,35 @@ body {
     margin: 0;
     min-height: 100vh;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    background: #faf8ef;
-    color: #776e65;
+    gap: clamp(12px, 2vw, 18px);
+    background: var(--bg);
+    color: var(--fg);
     font-family: "Clear Sans", "Helvetica Neue", Arial, sans-serif;
+}
+
+#score {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.5em;
+    min-width: 8ch;
+    padding: 0.55em 1.1em;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: clamp(1rem, 2.5vw, 1.25rem);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    box-shadow: 0 4px 16px var(--shadow);
+}
+
+#score::before {
+    content: "SCORE";
+    font-size: 0.7em;
+    letter-spacing: 0.12em;
+    opacity: 0.75;
 }
 
 #game-board {
@@ -28,7 +58,7 @@ body {
     padding: var(--gap);
     background: var(--board);
     border-radius: calc(var(--radius) * 2);
-    box-shadow: 0 10px 30px rgba(119, 110, 101, 0.25);
+    box-shadow: 0 10px 30px var(--shadow);
 }
 
 #game-board p {
@@ -39,6 +69,7 @@ body {
 }
 
 .cell {
+    --tile-digits: 1;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -46,66 +77,16 @@ body {
     height: var(--cell-size);
     border-radius: var(--radius);
     background: var(--cell-empty);
-    font-size: calc(var(--cell-size) * 0.42);
+    font-size: calc(var(--cell-size) * (0.515 - var(--tile-digits) * 0.055));
     font-weight: 700;
     line-height: 1;
     user-select: none;
+    transition: background-color 120ms ease, color 120ms ease;
 }
 
-.cell[data-value="2"] {
-    background: #eee4da;
-}
-
-.cell[data-value="4"] {
-    background: #ede0c8;
-}
-
-.cell[data-value="8"] {
-    background: #f2b179;
-    color: #f9f6f2;
-}
-
-.cell[data-value="16"] {
-    background: #f59563;
-    color: #f9f6f2;
-}
-
-.cell[data-value="32"] {
-    background: #f67c5f;
-    color: #f9f6f2;
-}
-
-.cell[data-value="64"] {
-    background: #f65e3b;
-    color: #f9f6f2;
-}
-
-.cell[data-value="128"] {
-    background: #edcf72;
-    color: #f9f6f2;
-    font-size: calc(var(--cell-size) * 0.36);
-}
-
-.cell[data-value="256"] {
-    background: #edcc61;
-    color: #f9f6f2;
-    font-size: calc(var(--cell-size) * 0.36);
-}
-
-.cell[data-value="512"] {
-    background: #edc850;
-    color: #f9f6f2;
-    font-size: calc(var(--cell-size) * 0.36);
-}
-
-.cell[data-value="1024"] {
-    background: #edc53f;
-    color: #f9f6f2;
-    font-size: calc(var(--cell-size) * 0.3);
-}
-
-.cell[data-value="2048"] {
-    background: #edc22e;
-    color: #f9f6f2;
-    font-size: calc(var(--cell-size) * 0.3);
+/* Colors come from the gruvbox palette defined in script.js. */
+.cell:not([data-value="0"]) {
+    background: var(--tile-bg, var(--cell-empty));
+    color: var(--tile-ink, var(--fg-bright));
+    box-shadow: inset 0 0 0 1px rgba(251, 241, 199, 0.08);
 }

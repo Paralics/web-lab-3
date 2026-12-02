@@ -1,6 +1,24 @@
 const board = document.getElementById("game-board");
 const cells = [];
 const field_size = 4;
+const score = document.getElementById("score");
+let pointCounter = 0;
+
+// Accent colors from current-theme.conf (color1-6, color9-13).
+// Every power of two gets the next entry; after 2048 the palette cycles.
+const tilePalette = [
+    { background: "#cc241d", foreground: "#fbf1c7" }, // color1
+    { background: "#98971a", foreground: "#282828" }, // color2
+    { background: "#d79921", foreground: "#282828" }, // color3
+    { background: "#458588", foreground: "#fbf1c7" }, // color4
+    { background: "#b16286", foreground: "#fbf1c7" }, // color5
+    { background: "#689d6a", foreground: "#282828" }, // color6
+    { background: "#fb4934", foreground: "#282828" }, // color9
+    { background: "#b8bb26", foreground: "#282828" }, // color10
+    { background: "#fabd2f", foreground: "#282828" }, // color11
+    { background: "#83a598", foreground: "#282828" }, // color12
+    { background: "#d3869b", foreground: "#282828" }, // color13
+];
 
 for (let r = 0; r < field_size; r++) {
     cells[r] = [];
@@ -20,10 +38,22 @@ function updateBoard() {
     for (let r = 0; r < field_size; r++) {
         for (let c = 0; c < field_size; c++) {
             const value = state[r][c];
-            cells[r][c].textContent = value || "";
-            cells[r][c].dataset.value = value;
+            const cell = cells[r][c];
+            cell.textContent = value || "";
+            cell.dataset.value = value;
+            cell.style.setProperty("--tile-digits", value ? String(value).length : 1);
+            if (value) {
+                const paletteEntry = tilePalette[(Math.log2(value) - 1) % tilePalette.length];
+                cell.style.setProperty("--tile-bg", paletteEntry.background);
+                cell.style.setProperty("--tile-ink", paletteEntry.foreground);
+            }
+            else {
+                cell.style.removeProperty("--tile-bg");
+                cell.style.removeProperty("--tile-ink");
+            }
         }
     }
+    score.textContent = pointCounter;
 }
 
 function getEmptyCells() {
@@ -61,20 +91,22 @@ function spawnTile() {
 
 function swipeLine(line) {
     const merged = line.filter(cell => cell !== 0);
-    const result = [];
-    for (let i = 0; i < merged.length; i++) {
-        if (merged[i] === merged[i + 1]) {
-            result.push(merged[i] * 2);
-            i += 1; // each tile can only merge once per move
+    let currentPos = 0;
+    while (currentPos < merged.length - 1) {
+        if (merged[currentPos] == merged[currentPos + 1]) {
+            merged[currentPos] *= 2;
+            pointCounter += merged[currentPos]
+            merged.splice(currentPos + 1, 1);
+            currentPos = Math.max(0, currentPos - 1);
         }
         else {
-            result.push(merged[i]);
+            currentPos += 1;
         }
     }
-    while (result.length < line.length) {
-        result.push(0);
+    while (merged.length < line.length) {
+        merged.push(0);
     }
-    return result;
+    return merged;
 }
 
 const Direction = Object.freeze({ // the inner haskeller forces unnecessary type-safety
