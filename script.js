@@ -1,43 +1,50 @@
 const board = document.getElementById("game-board");
 const cells = [];
+const field_size = 4;
 
-for (let r = 0; r < 4; r++) {
+for (let r = 0; r < field_size; r++) {
     cells[r] = [];
     row = document.createElement('p');
     board.appendChild(row);
-    for (let c = 0; c < 4; c++) {
+    for (let c = 0; c < field_size; c++) {
         const el = document.createElement('span');
         el.className = 'cell';
         row.appendChild(el);
         cells[r][c] = el;
   }
 }
-const state = cells.map(row => row.map(() => null));
+
+const state = cells.map(row => row.map(() => 0));
 
 function updateBoard() {
-    for (let r = 0; r < 4; r++) {
-        for (let c = 0; c < 4; c++) {
+    for (let r = 0; r < field_size; r++) {
+        for (let c = 0; c < field_size; c++) {
             cells[r][c].textContent = state[r][c];
         }
     }
 }
 
+let availableTurns = [];
 function isTurnPossible() { // Visits each cell, only checks two neighbors per cell
-    for (let r = 0; r < 4; r++) {
-        for (let c = 0; c < 4; c++) {
-            const cellValue = cells[r][c]
+    let movesExist = false;
+    const emptyCellIds = [];
+    for (let r = 0; r < field_size; r++) {
+        for (let c = 0; c < field_size; c++) {
+            const cellValue = state[r][c]
             if (cellValue == 0) {
-                return true;
+                emptyCellIds.push([r, c]);
+                movesExist = true;
             }
-            if ((cells[r][c + 1] ?? "OUT OF BOUNDS") === cellValue) {
-                return true;
+            if ((state[r][c + 1] ?? "OUT OF BOUNDS") === cellValue) {
+                movesExist = true;
             }
-            if ((cells[r + 1]?.[c] ?? "OUT OF BOUNDS") === cellValue) {
-                return true;
+            if ((state[r + 1]?.[c] ?? "OUT OF BOUNDS") === cellValue) {
+                movesExist = true;
             }
         }
     }
-    return false;
+    availableTurns = emptyCellIds;
+    return movesExist;
 }
 
 function swipeLine(line) {
@@ -117,7 +124,7 @@ window.addEventListener('keydown', (event) => {
         waiting = null;
         resolve(event.key);
     } else {
-        inputQueue.push(event.key);   // buffer it
+        inputQueue.push(event.key);
     }
 });
 
@@ -128,12 +135,20 @@ function nextInput() {
     return new Promise((resolve) => { waiting = resolve; });
 }
 
+let isGameOn = true;
 async function gameLoop() {
-    while (true) {
+    while (isGameOn) {
         const direction = await nextInput();
         turn(direction);
+        if (availableTurns.length !== 0) {
+            const [new_r, new_c] = availableTurns[Math.floor(Math.random() * availableTurns.length)];
+            const new_cell_value = (Math.random() > 0.5) ? 2 : 4;
+            state[new_r][new_c] = new_cell_value;
+        }
         updateBoard();
+        isGameOn = isTurnPossible();
     }
+    console.log("Game over");
 }
 
 updateBoard();
