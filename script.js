@@ -5,6 +5,8 @@ const score = document.getElementById("score");
 const gameOverOverlay = document.getElementById("game-over");
 const finalScore = document.getElementById("final-score");
 const restartButton = document.getElementById("restart");
+const newGameButton = document.getElementById("new-game");
+const undoButton = document.getElementById("undo");
 const playerNameInput = document.getElementById("player-name");
 const saveScoreForm = document.getElementById("save-score-form");
 const saveScoreButton = document.getElementById("save-score");
@@ -17,14 +19,16 @@ const leaderboardEmpty = document.getElementById("leaderboard-empty");
 const closeLeaderboardButton = document.getElementById("close-leaderboard");
 let pointCounter = 0;
 
-restartButton.addEventListener("click", () => window.location.reload());
-
 const LEADERBOARD_KEY = "game2048.leaderboard";
 const PLAYER_NAME_KEY = "game2048.playerName";
+const GAME_STATE_KEY = "game2048.gameState";
+const GAME_STATE_VERSION = 1;
 const MAX_LEADERBOARD_ENTRIES = 10;
 
 let scoreSaved = false;
 let lastSavedEntryId = null;
+let gameOver = false;
+let previousState = null;
 
 function readStorage(key) {
     try {
@@ -39,6 +43,90 @@ function writeStorage(key, value) {
         localStorage.setItem(key, value);
     } catch {
         // Storage can be unavailable (e.g. private mode); the score just won't persist.
+    }
+}
+
+function removeStorage(key) {
+    try {
+        localStorage.removeItem(key);
+    } catch {
+        // Nothing to do if storage is unavailable.
+    }
+}
+
+function startNewGame() {
+    removeStorage(GAME_STATE_KEY);
+    window.location.reload();
+}
+
+restartButton.addEventListener("click", startNewGame);
+newGameButton.addEventListener("click", startNewGame);
+
+function canUndo() {
+    return previousState !== null && !gameOver;
+}
+
+function updateUndoButton() {
+    undoButton.disabled = !canUndo();
+}
+
+function undoMove() {
+    if (!canUndo()) return;
+
+    for (let r = 0; r < field_size; r++) {
+        for (let c = 0; c < field_size; c++) {
+            state[r][c] = previousState.board[r][c];
+        }
+    }
+    pointCounter = previousState.score;
+    previousState = null;
+
+    updateBoard();
+    updateUndoButton();
+    saveGameState();
+}
+
+undoButton.addEventListener("click", undoMove);
+
+function isValidBoard(board) {
+    return Array.isArray(board) &&
+        board.length === field_size &&
+        board.every(row =>
+            Array.isArray(row) &&
+            row.length === field_size &&
+            row.every(value =>
+                Number.isInteger(value) && value >= 0 &&
+                (value === 0 || Number.isInteger(Math.log2(value)))
+            )
+        );
+}
+
+function saveGameState() {
+    const snapshot = {
+        version: GAME_STATE_VERSION,
+        board: state,
+        score: pointCounter,
+        over: gameOver,
+        saved: scoreSaved,
+        savedEntryId: lastSavedEntryId,
+        previous: previousState
+            ? { board: previousState.board, score: previousState.score }
+            : null,
+    };
+    writeStorage(GAME_STATE_KEY, JSON.stringify(snapshot));
+}
+
+function loadGameState() {
+    const raw = readStorage(GAME_STATE_KEY);
+    if (!raw) return null;
+    try {
+        const snapshot = JSON.parse(raw);
+        if (!snapshot || snapshot.version !== GAME_STATE_VERSION) return null;
+        if (!isValidBoard(snapshot.board)) return null;
+        if (!Number.isFinite(snapshot.score) || snapshot.score < 0) return null;
+        return snapshot;
+    } catch {
+        return null;
     }
 }
 
@@ -151,6 +239,7 @@ saveScoreForm.addEventListener("submit", (event) => {
     playerNameInput.disabled = true;
     saveScoreButton.disabled = true;
     saveScoreStatus.textContent = "Saved to the leaderboard!";
+    saveGameState();
 
     openLeaderboard();
 });
@@ -188,6 +277,45 @@ for (let r = 0; r < field_size; r++) {
 }
 
 const state = cells.map(row => row.map(() => 0));
+
+const savedGame = loadGameState();
+const resumedGame = savedGame !== null;
+
+if (resumedGame) {
+    for (let r = 0; r < field_size; r++) {
+        for (let c = 0; c < field_size; c++) {
+            state[r][c] = savedGame.board[r][c];
+        }
+    }
+    pointCounter = savedGame.score;
+    gameOver = savedGame.over === true;
+    scoreSaved = savedGame.saved === true;
+    lastSavedEntryId = typeof savedGame.savedEntryId === "string"
+        ? savedGame.savedEntryId
+        : null;
+
+    const savedPrevious = savedGame.previous;
+    const hasValidPrevious = !gameOver &&
+        savedPrevious &&
+        isValidBoard(savedPrevious.board) &&
+        Number.isFinite(savedPrevious.score) &&
+        savedPrevious.score >= 0;
+
+    if (hasValidPrevious) {
+        previousState = {
+            board: savedPrevious.board.map(row => [...row]),
+            score: savedPrevious.score,
+        };
+    }
+
+    if (scoreSaved) {
+        playerNameInput.disabled = true;
+        saveScoreButton.disabled = true;
+        saveScoreStatus.textContent = "Saved to the leaderboard!";
+    }
+}
+
+updateUndoButton();
 
 function updateBoard() {
     for (let r = 0; r < field_size; r++) {
@@ -349,20 +477,47 @@ function nextInput() {
     return new Promise((resolve) => { waiting = resolve; });
 }
 
+function showGameOver() {
+    gameOver = true;
+    previousState = null;
+    updateUndoButton();
+    saveGameState();
+    finalScore.textContent = pointCounter;
+    gameOverOverlay.hidden = false;
+
+    if (scoreSaved) {
+        restartButton.focus();
+    } else {
+        playerNameInput.focus();
+        playerNameInput.select();
+    }
+}
+
 async function gameLoop() {
-    spawnTile();
+    if (!resumedGame) {
+        spawnTile();
+        saveGameState();
+    }
     updateBoard();
+
+    if (gameOver) {
+        showGameOver();
+        return;
+    }
 
     while (isTurnPossible()) {
         const direction = await nextInput();
+        previousState = {
+            board: state.map(row => [...row]),
+            score: pointCounter,
+        };
         turn(direction);
         spawnTile();
         updateBoard();
+        updateUndoButton();
+        saveGameState();
     }
-    finalScore.textContent = pointCounter;
-    gameOverOverlay.hidden = false;
-    playerNameInput.focus();
-    playerNameInput.select();
+    showGameOver();
     console.log("Game over");
 }
 

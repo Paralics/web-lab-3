@@ -178,6 +178,18 @@ body {
     filter: none;
 }
 
+.button.ghost:disabled {
+    border-color: var(--cell-empty);
+    color: var(--fg);
+    opacity: 0.45;
+}
+
+.button.ghost:disabled:hover {
+    border-color: var(--cell-empty);
+    color: var(--fg);
+    filter: none;
+}
+
 .save-score-form {
     margin: 0 0 1.2em;
 }
