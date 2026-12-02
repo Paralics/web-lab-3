@@ -364,11 +364,42 @@ function isTurnPossible() {
     return false;
 }
 
-function spawnTile() {
+// The spawn has to be a pure function of the position before the move.
+// Otherwise undo + replaying the move rerolls the random tile. The direction
+// is deliberately excluded, so trying a different move from the same undo
+// point cannot be used to reroll the tile either.
+function hashPosition(board, score) {
+    let hash = 2166136261; // FNV-1a offset basis
+    const mix = (value) => {
+        hash ^= value;
+        hash = Math.imul(hash, 16777619);
+    };
+
+    for (const row of board) {
+        for (const value of row) {
+            mix(value);
+        }
+    }
+    mix(score);
+    return hash >>> 0;
+}
+
+function mulberry32(seed) { //js doesn't have a built in seed((( had to steal a magic rng thingy
+    let state = seed >>> 0;
+    return function random() {
+        state = (state + 0x6D2B79F5) | 0;
+        let t = state;
+        t = Math.imul(t ^ (t >>> 15), t | 1);
+        t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+}
+
+function spawnTile(random = Math.random) {
     const emptyCellIds = getEmptyCells();
     if (emptyCellIds.length === 0) return;
-    const [new_r, new_c] = emptyCellIds[Math.floor(Math.random() * emptyCellIds.length)];
-    const new_cell_value = (Math.random() > 0.5) ? 2 : 4;
+    const [new_r, new_c] = emptyCellIds[Math.floor(random() * emptyCellIds.length)];
+    const new_cell_value = (random() > 0.5) ? 2 : 4;
     state[new_r][new_c] = new_cell_value;
 }
 
@@ -564,8 +595,9 @@ async function gameLoop() {
             board: state.map(row => [...row]),
             score: pointCounter,
         };
+        const spawnRandom = mulberry32(hashPosition(state, pointCounter));
         turn(direction);
-        spawnTile();
+        spawnTile(spawnRandom);
         updateBoard();
         updateUndoButton();
         saveGameState();
