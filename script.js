@@ -5,11 +5,161 @@ const score = document.getElementById("score");
 const gameOverOverlay = document.getElementById("game-over");
 const finalScore = document.getElementById("final-score");
 const restartButton = document.getElementById("restart");
+const playerNameInput = document.getElementById("player-name");
+const saveScoreForm = document.getElementById("save-score-form");
+const saveScoreButton = document.getElementById("save-score");
+const saveScoreStatus = document.getElementById("save-score-status");
+const openLeaderboardButton = document.getElementById("open-leaderboard");
+const viewLeaderboardButton = document.getElementById("view-leaderboard");
+const leaderboardOverlay = document.getElementById("leaderboard");
+const leaderboardList = document.getElementById("leaderboard-list");
+const leaderboardEmpty = document.getElementById("leaderboard-empty");
+const closeLeaderboardButton = document.getElementById("close-leaderboard");
 let pointCounter = 0;
 
 restartButton.addEventListener("click", () => window.location.reload());
 
-// Accent colors from current-theme.conf (color1-6, color9-13).
+const LEADERBOARD_KEY = "game2048.leaderboard";
+const PLAYER_NAME_KEY = "game2048.playerName";
+const MAX_LEADERBOARD_ENTRIES = 10;
+
+let scoreSaved = false;
+let lastSavedEntryId = null;
+
+function readStorage(key) {
+    try {
+        return localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+function writeStorage(key, value) {
+    try {
+        localStorage.setItem(key, value);
+    } catch {
+        // Storage can be unavailable (e.g. private mode); the score just won't persist.
+    }
+}
+
+function loadLeaderboard() {
+    const raw = readStorage(LEADERBOARD_KEY);
+    if (!raw) return [];
+    try {
+        const entries = JSON.parse(raw);
+        if (!Array.isArray(entries)) return [];
+        return entries.filter(entry =>
+            entry &&
+            typeof entry.name === "string" &&
+            typeof entry.score === "number" &&
+            Number.isFinite(entry.score)
+        );
+    } catch {
+        return [];
+    }
+}
+
+function sortLeaderboard(entries) {
+    return [...entries].sort((a, b) =>
+        b.score - a.score || (a.time ?? 0) - (b.time ?? 0)
+    );
+}
+
+function createEntryId() {
+    if (window.crypto?.randomUUID) return crypto.randomUUID();
+    return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function renderLeaderboard(highlightId) {
+    const entries = sortLeaderboard(loadLeaderboard()).slice(0, MAX_LEADERBOARD_ENTRIES);
+
+    leaderboardList.textContent = "";
+    leaderboardEmpty.hidden = entries.length > 0;
+
+    entries.forEach((entry, index) => {
+        const item = document.createElement("li");
+        item.className = "leaderboard-entry";
+        if (entry.id && entry.id === highlightId) {
+            item.classList.add("is-current");
+        }
+
+        const rank = document.createElement("span");
+        rank.className = "leaderboard-rank";
+        rank.textContent = String(index + 1);
+
+        const name = document.createElement("span");
+        name.className = "leaderboard-name";
+        name.textContent = entry.name;
+
+        const entryScore = document.createElement("span");
+        entryScore.className = "leaderboard-score";
+        entryScore.textContent = entry.score.toLocaleString();
+
+        item.append(rank, name, entryScore);
+        leaderboardList.append(item);
+    });
+}
+
+function openLeaderboard() {
+    renderLeaderboard(lastSavedEntryId);
+    leaderboardOverlay.hidden = false;
+    closeLeaderboardButton.focus();
+}
+
+function closeLeaderboard() {
+    if (leaderboardOverlay.hidden) return;
+    leaderboardOverlay.hidden = true;
+    if (!gameOverOverlay.hidden) {
+        (scoreSaved ? restartButton : playerNameInput).focus();
+    } else {
+        openLeaderboardButton.focus();
+    }
+}
+
+openLeaderboardButton.addEventListener("click", openLeaderboard);
+viewLeaderboardButton.addEventListener("click", openLeaderboard);
+closeLeaderboardButton.addEventListener("click", closeLeaderboard);
+leaderboardOverlay.addEventListener("click", (event) => {
+    if (event.target === leaderboardOverlay) closeLeaderboard();
+});
+
+saveScoreForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    if (scoreSaved) return;
+
+    const name = playerNameInput.value.trim().replace(/\s+/g, " ").slice(0, 16);
+    if (!name) {
+        playerNameInput.focus();
+        return;
+    }
+
+    const entry = {
+        id: createEntryId(),
+        name,
+        score: pointCounter,
+        time: Date.now(),
+    };
+
+    const entries = sortLeaderboard([...loadLeaderboard(), entry])
+        .slice(0, MAX_LEADERBOARD_ENTRIES);
+    writeStorage(LEADERBOARD_KEY, JSON.stringify(entries));
+    writeStorage(PLAYER_NAME_KEY, name);
+
+    scoreSaved = true;
+    lastSavedEntryId = entry.id;
+    playerNameInput.value = name;
+    playerNameInput.disabled = true;
+    saveScoreButton.disabled = true;
+    saveScoreStatus.textContent = "Saved to the leaderboard!";
+
+    openLeaderboard();
+});
+
+const storedPlayerName = readStorage(PLAYER_NAME_KEY);
+if (storedPlayerName) {
+    playerNameInput.value = storedPlayerName;
+}
+
 // Every power of two gets the next entry; after 2048 the palette cycles.
 const tilePalette = [
     { background: "#cc241d", foreground: "#fbf1c7" }, // color1
@@ -163,7 +313,23 @@ const arrowKeys = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]
 const inputQueue = [];
 let waiting = null;
 
+function isTypingTarget(target) {
+    return target instanceof HTMLElement &&
+        (target instanceof HTMLInputElement ||
+            target instanceof HTMLTextAreaElement ||
+            target.isContentEditable);
+}
+
 window.addEventListener('keydown', (event) => {
+    if (!leaderboardOverlay.hidden && event.key === "Escape") {
+        event.preventDefault();
+        closeLeaderboard();
+        return;
+    }
+
+    // The dialogs take over the keyboard: don't queue moves behind them.
+    if (!gameOverOverlay.hidden || !leaderboardOverlay.hidden) return;
+    if (isTypingTarget(event.target)) return;
     if (!arrowKeys.includes(event.key)) return;
     event.preventDefault();
 
@@ -195,7 +361,8 @@ async function gameLoop() {
     }
     finalScore.textContent = pointCounter;
     gameOverOverlay.hidden = false;
-    restartButton.focus();
+    playerNameInput.focus();
+    playerNameInput.select();
     console.log("Game over");
 }
 

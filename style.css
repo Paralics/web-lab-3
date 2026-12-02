@@ -51,6 +51,19 @@ body {
     opacity: 0.75;
 }
 
+.hud {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(8px, 2vw, 16px);
+}
+
+.hud .button {
+    padding: 0.55em 1.1em;
+    font-size: clamp(1rem, 2.5vw, 1.25rem);
+}
+
 #game-board {
     display: flex;
     flex-direction: column;
@@ -68,7 +81,7 @@ body {
     margin: 0;
 }
 
-#game-over {
+.overlay {
     position: fixed;
     inset: 0;
     z-index: 100;
@@ -80,11 +93,11 @@ body {
     backdrop-filter: blur(4px);
 }
 
-#game-over[hidden] {
+.overlay[hidden] {
     display: none;
 }
 
-.game-over-dialog {
+.dialog {
     width: min(100%, 22rem);
     padding: clamp(24px, 6vw, 36px);
     border: 1px solid var(--cell-empty);
@@ -94,11 +107,15 @@ body {
     box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
 }
 
-#game-over:not([hidden]) .game-over-dialog {
+.leaderboard-dialog {
+    width: min(100%, 26rem);
+}
+
+.overlay:not([hidden]) .dialog {
     animation: dialog-pop 180ms ease-out;
 }
 
-#game-over-title {
+.dialog h2 {
     margin: 0 0 0.4em;
     color: var(--accent);
     font-size: clamp(1.8rem, 6vw, 2.4rem);
@@ -117,7 +134,7 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
-#restart {
+.button {
     padding: 0.7em 1.5em;
     border: 0;
     border-radius: 999px;
@@ -126,20 +143,161 @@ body {
     font: inherit;
     font-weight: 700;
     cursor: pointer;
-    transition: filter 120ms ease, transform 120ms ease;
+    transition: filter 120ms ease, transform 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
-#restart:hover {
+.button:hover {
     filter: brightness(1.08);
 }
 
-#restart:active {
+.button:active {
     transform: scale(0.97);
 }
 
-#restart:focus-visible {
+.button:focus-visible {
     outline: 2px solid var(--fg-bright);
     outline-offset: 3px;
+}
+
+.button:disabled {
+    cursor: default;
+    opacity: 0.55;
+    filter: none;
+    transform: none;
+}
+
+.button.ghost {
+    border: 1px solid var(--cell-empty);
+    background: transparent;
+    color: var(--fg);
+}
+
+.button.ghost:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    filter: none;
+}
+
+.save-score-form {
+    margin: 0 0 1.2em;
+}
+
+.save-score-form label {
+    display: block;
+    margin-bottom: 0.6em;
+    font-size: 0.9rem;
+    opacity: 0.85;
+}
+
+.save-score-row {
+    display: flex;
+    gap: 8px;
+}
+
+#player-name {
+    flex: 1;
+    min-width: 0;
+    padding: 0.7em 1em;
+    border: 1px solid var(--cell-empty);
+    border-radius: 999px;
+    background: var(--bg);
+    color: var(--fg-bright);
+    font: inherit;
+}
+
+#player-name::placeholder {
+    color: var(--fg);
+    opacity: 0.45;
+}
+
+#player-name:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+#player-name:disabled {
+    opacity: 0.6;
+}
+
+.save-score-row .button {
+    padding: 0.7em 1.2em;
+}
+
+.save-score-status {
+    min-height: 1.2em;
+    margin: 0.6em 0 0;
+    color: var(--accent);
+    font-size: 0.85rem;
+}
+
+.dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 0.4em;
+}
+
+.leaderboard-list {
+    max-height: min(50vh, 20rem);
+    margin: 0 0 1.4em;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+    text-align: left;
+}
+
+.leaderboard-list:empty {
+    display: none;
+}
+
+.leaderboard-entry {
+    display: grid;
+    grid-template-columns: 2.2em 1fr auto;
+    align-items: baseline;
+    gap: 0.75em;
+    padding: 0.55em 0.7em;
+    border-radius: var(--radius);
+    font-variant-numeric: tabular-nums;
+}
+
+.leaderboard-entry:nth-child(odd) {
+    background: rgba(0, 0, 0, 0.18);
+}
+
+.leaderboard-entry.is-current {
+    background: var(--accent);
+    color: var(--accent-ink);
+}
+
+.leaderboard-rank {
+    color: var(--accent);
+    font-weight: 700;
+}
+
+.leaderboard-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.leaderboard-score {
+    color: var(--fg-bright);
+    font-weight: 700;
+}
+
+.leaderboard-entry.is-current .leaderboard-rank,
+.leaderboard-entry.is-current .leaderboard-score {
+    color: var(--accent-ink);
+}
+
+.leaderboard-empty {
+    margin: 0 0 1.4em;
+    opacity: 0.7;
+}
+
+.leaderboard-empty[hidden] {
+    display: none;
 }
 
 @keyframes dialog-pop {
@@ -154,7 +312,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #game-over:not([hidden]) .game-over-dialog {
+    .overlay:not([hidden]) .dialog {
         animation: none;
     }
 }

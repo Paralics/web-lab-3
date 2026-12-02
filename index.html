@@ -7,15 +7,37 @@
         <link rel="stylesheet" href="style.css">
     </head>
     <body>
-        <div id="score"></div>
+        <div class="hud">
+            <div id="score"></div>
+            <button id="open-leaderboard" class="button ghost" type="button">Leaderboards</button>
+        </div>
         <div id="game-board"></div>
-        <div id="game-over" role="dialog" aria-modal="true" aria-labelledby="game-over-title" hidden>
-            <div class="game-over-dialog">
+        <div id="game-over" class="overlay" role="dialog" aria-modal="true" aria-labelledby="game-over-title" hidden>
+            <div class="dialog game-over-dialog">
                 <h2 id="game-over-title">Game over</h2>
                 <p class="game-over-score">
                     Score: <span id="final-score">0</span>
                 </p>
-                <button id="restart" type="button">Play again</button>
+                <form id="save-score-form" class="save-score-form">
+                    <label for="player-name">Add your name to the leaderboard</label>
+                    <div class="save-score-row">
+                        <input id="player-name" name="player-name" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Your name" required>
+                        <button id="save-score" class="button" type="submit">Save</button>
+                    </div>
+                    <p id="save-score-status" class="save-score-status" role="status"></p>
+                </form>
+                <div class="dialog-actions">
+                    <button id="restart" class="button ghost" type="button">Play again</button>
+                    <button id="view-leaderboard" class="button ghost" type="button">Leaderboards</button>
+                </div>
+            </div>
+        </div>
+        <div id="leaderboard" class="overlay" role="dialog" aria-modal="true" aria-labelledby="leaderboard-title" hidden>
+            <div class="dialog leaderboard-dialog">
+                <h2 id="leaderboard-title">Leaderboards</h2>
+                <ol id="leaderboard-list" class="leaderboard-list"></ol>
+                <p id="leaderboard-empty" class="leaderboard-empty">No scores yet &mdash; be the first!</p>
+                <button id="close-leaderboard" class="button" type="button">Close</button>
             </div>
         </div>
         <script src="script.js"></script>
