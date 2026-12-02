@@ -19,51 +19,62 @@ const state = cells.map(row => row.map(() => 0));
 function updateBoard() {
     for (let r = 0; r < field_size; r++) {
         for (let c = 0; c < field_size; c++) {
-            cells[r][c].textContent = state[r][c];
+            const value = state[r][c];
+            cells[r][c].textContent = value || "";
+            cells[r][c].dataset.value = value;
         }
     }
 }
 
-let availableTurns = [];
-function isTurnPossible() { // Visits each cell, only checks two neighbors per cell
-    let movesExist = false;
+function getEmptyCells() {
     const emptyCellIds = [];
     for (let r = 0; r < field_size; r++) {
         for (let c = 0; c < field_size; c++) {
-            const cellValue = state[r][c]
-            if (cellValue == 0) {
+            if (state[r][c] == 0) {
                 emptyCellIds.push([r, c]);
-                movesExist = true;
-            }
-            if ((state[r][c + 1] ?? "OUT OF BOUNDS") === cellValue) {
-                movesExist = true;
-            }
-            if ((state[r + 1]?.[c] ?? "OUT OF BOUNDS") === cellValue) {
-                movesExist = true;
             }
         }
     }
-    availableTurns = emptyCellIds;
-    return movesExist;
+    return emptyCellIds;
+}
+
+function isTurnPossible() {
+    if (getEmptyCells().length > 0) return true;
+    // Board is full, so a move is only possible if two neighbours can merge.
+    for (let r = 0; r < field_size; r++) {
+        for (let c = 0; c < field_size; c++) {
+            const cellValue = state[r][c];
+            if (state[r][c + 1] === cellValue) return true;
+            if (state[r + 1]?.[c] === cellValue) return true;
+        }
+    }
+    return false;
+}
+
+function spawnTile() {
+    const emptyCellIds = getEmptyCells();
+    if (emptyCellIds.length === 0) return;
+    const [new_r, new_c] = emptyCellIds[Math.floor(Math.random() * emptyCellIds.length)];
+    const new_cell_value = (Math.random() > 0.5) ? 2 : 4;
+    state[new_r][new_c] = new_cell_value;
 }
 
 function swipeLine(line) {
     const merged = line.filter(cell => cell !== 0);
-    let currentPos = 0;
-    while (currentPos < merged.length - 1) {
-        if (merged[currentPos] == merged[currentPos + 1]) {
-            merged[currentPos] *= 2;
-            merged.splice(currentPos + 1, 1);
-            currentPos = Math.max(0, currentPos - 1);
+    const result = [];
+    for (let i = 0; i < merged.length; i++) {
+        if (merged[i] === merged[i + 1]) {
+            result.push(merged[i] * 2);
+            i += 1; // each tile can only merge once per move
         }
         else {
-            currentPos += 1;
+            result.push(merged[i]);
         }
     }
-    while (merged.length < line.length) {
-        merged.push(0);
+    while (result.length < line.length) {
+        result.push(0);
     }
-    return merged;
+    return result;
 }
 
 const Direction = Object.freeze({ // the inner haskeller forces unnecessary type-safety
@@ -135,21 +146,17 @@ function nextInput() {
     return new Promise((resolve) => { waiting = resolve; });
 }
 
-let isGameOn = true;
 async function gameLoop() {
-    while (isGameOn) {
+    spawnTile();
+    updateBoard();
+
+    while (isTurnPossible()) {
         const direction = await nextInput();
         turn(direction);
-        if (availableTurns.length !== 0) {
-            const [new_r, new_c] = availableTurns[Math.floor(Math.random() * availableTurns.length)];
-            const new_cell_value = (Math.random() > 0.5) ? 2 : 4;
-            state[new_r][new_c] = new_cell_value;
-        }
+        spawnTile();
         updateBoard();
-        isGameOn = isTurnPossible();
     }
     console.log("Game over");
 }
 
-updateBoard();
 gameLoop();
